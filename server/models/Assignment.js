@@ -12,6 +12,7 @@ const assignmentSchema = new mongoose.Schema(
         text: String,
         fileUrl: String,
         score: Number,
+        feedback: { type: String, default: "" },
         submittedAt: { type: Date, default: Date.now },
       },
     ],

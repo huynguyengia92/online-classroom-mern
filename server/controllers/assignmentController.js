@@ -90,7 +90,7 @@ exports.submit = async (req, res) => {
   }
 };
 
-// Teacher chấm điểm
+// Teacher chấm điểm và nhận xét
 exports.grade = async (req, res) => {
   try {
     const assignment = await Assignment.findById(req.params.id);
@@ -103,17 +103,23 @@ exports.grade = async (req, res) => {
     if (!submission) return res.status(404).json({ message: "Không tìm thấy bài nộp" });
 
     const score = Number(req.body.score);
-    if (Number.isNaN(score) || score < 0 || score > 10) {
+    if (
+      req.body.score === "" ||
+      req.body.score === undefined ||
+      Number.isNaN(score) ||
+      score < 0 ||
+      score > 10
+    ) {
       return res.status(400).json({ message: "Điểm phải từ 0 đến 10" });
     }
     submission.score = score;
+    submission.feedback = String(req.body.feedback || "").trim();
     await assignment.save();
-    res.json({ message: "Đã chấm điểm", score });
+    res.json({ message: "Đã chấm điểm", score, feedback: submission.feedback });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 };
-
 // Teacher xóa bài tập
 exports.deleteAssignment = async (req, res) => {
   try {

@@ -4,11 +4,15 @@ import api from "../api";
 import { useAuth } from "../AuthContext";
 import FileUploader from "../components/FileUploader";
 
+function hasScore(sub) {
+  return sub && sub.score !== undefined && sub.score !== null;
+}
+
 function AssignmentItem({ assignment, onSubmitted, setMessage }) {
   const mySub = assignment.submissions[0];
   const [text, setText] = useState(mySub?.text || "");
   const [fileUrl, setFileUrl] = useState(mySub?.fileUrl || "");
-  const graded = mySub && mySub.score !== undefined && mySub.score !== null;
+  const graded = hasScore(mySub);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -34,6 +38,9 @@ function AssignmentItem({ assignment, onSubmitted, setMessage }) {
         {mySub && !graded && <span className="score-wait">Đã nộp, chờ chấm điểm</span>}
         {graded && <span className="score-ok">Điểm: {mySub.score}/10</span>}
       </div>
+      {graded && mySub.feedback && (
+        <p className="feedback">Nhận xét của giảng viên: {mySub.feedback}</p>
+      )}
 
       <form onSubmit={handleSubmit} style={{ marginTop: 10 }}>
         <textarea
@@ -62,7 +69,8 @@ function AssignmentItem({ assignment, onSubmitted, setMessage }) {
 }
 
 function MyCourseCard({ course, setMessage }) {
-  const [assignments, setAssignments] = useState(null);
+  const [assignments, setAssignments] = useState([]);
+  const [view, setView] = useState("");
   const materials = course.materials || [];
 
   const loadAssignments = async () => {
@@ -74,10 +82,21 @@ function MyCourseCard({ course, setMessage }) {
     }
   };
 
-  const toggleAssignments = () => {
-    if (assignments) setAssignments(null);
-    else loadAssignments();
-  };
+  useEffect(() => {
+    loadAssignments();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const toggleView = (name) => setView(view === name ? "" : name);
+
+  const total = assignments.length;
+  const submitted = assignments.filter((a) => a.submissions.length > 0).length;
+  const gradedList = assignments.filter((a) => hasScore(a.submissions[0]));
+  const average =
+    gradedList.length > 0
+      ? (gradedList.reduce((sum, a) => sum + a.submissions[0].score, 0) / gradedList.length).toFixed(1)
+      : null;
+  const percent = total > 0 ? Math.round((submitted / total) * 100) : 0;
 
   return (
     <div className="card">
@@ -89,6 +108,23 @@ function MyCourseCard({ course, setMessage }) {
         {course.description || "Chưa có mô tả"}
         {course.teacher?.name && <> · Giảng viên: {course.teacher.name}</>}
       </p>
+
+      <div className="progress-box">
+        <div className="progress-head">
+          <span>Tiến độ bài tập: {submitted}/{total} bài đã nộp</span>
+          <span>{percent}%</span>
+        </div>
+        <div className="progress-track">
+          <div className="progress-fill" style={{ width: `${percent}%` }} />
+        </div>
+        <div className="muted">
+          {total === 0
+            ? "Khóa học chưa có bài tập"
+            : average !== null
+            ? `Điểm trung bình: ${average}/10 (${gradedList.length} bài đã chấm)`
+            : "Chưa có bài nào được chấm"}
+        </div>
+      </div>
 
       <div className="sub-title">Tài liệu ({materials.length})</div>
       <ul className="list">
@@ -107,11 +143,16 @@ function MyCourseCard({ course, setMessage }) {
         ))}
       </ul>
 
-      <button className="btn btn-outline btn-small" onClick={toggleAssignments}>
-        {assignments ? "Ẩn bài tập" : "Xem bài tập"}
-      </button>
+      <div className="actions" style={{ marginTop: 0 }}>
+        <button className="btn btn-outline btn-small" onClick={() => toggleView("assignments")}>
+          {view === "assignments" ? "Ẩn bài tập" : "Xem bài tập"}
+        </button>
+        <button className="btn btn-outline btn-small" onClick={() => toggleView("grades")}>
+          {view === "grades" ? "Ẩn bảng điểm" : "Bảng điểm"}
+        </button>
+      </div>
 
-      {assignments && (
+      {view === "assignments" && (
         <div style={{ marginTop: 14 }}>
           {assignments.length === 0 && <p className="muted">Khóa học chưa có bài tập.</p>}
           {assignments.map((a) => (
@@ -122,6 +163,47 @@ function MyCourseCard({ course, setMessage }) {
               setMessage={setMessage}
             />
           ))}
+        </div>
+      )}
+
+      {view === "grades" && (
+        <div className="table-wrap" style={{ marginTop: 14 }}>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Bài tập</th>
+                <th>Hạn nộp</th>
+                <th>Trạng thái</th>
+                <th>Điểm</th>
+                <th>Nhận xét</th>
+              </tr>
+            </thead>
+            <tbody>
+              {assignments.length === 0 && (
+                <tr>
+                  <td colSpan="5">Khóa học chưa có bài tập</td>
+                </tr>
+              )}
+              {assignments.map((a) => {
+                const s = a.submissions[0];
+                return (
+                  <tr key={a._id}>
+                    <td>{a.title}</td>
+                    <td>{a.dueDate ? new Date(a.dueDate).toLocaleDateString("vi-VN") : "-"}</td>
+                    <td>{!s ? "Chưa nộp" : hasScore(s) ? "Đã chấm" : "Chờ chấm"}</td>
+                    <td>{hasScore(s) ? `${s.score}/10` : "-"}</td>
+                    <td>{s?.feedback || "-"}</td>
+                  </tr>
+                );
+              })}
+              {average !== null && (
+                <tr>
+                  <td colSpan="3"><b>Điểm trung bình</b></td>
+                  <td colSpan="2"><b>{average}/10</b></td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
       )}
     </div>

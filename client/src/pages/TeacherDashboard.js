@@ -4,13 +4,19 @@ import api from "../api";
 import { useAuth } from "../AuthContext";
 import FileUploader from "../components/FileUploader";
 
+
+
 function SubmissionRow({ assignmentId, sub, onGraded, setMessage }) {
   const [score, setScore] = useState(sub.score ?? "");
+  const [feedback, setFeedback] = useState(sub.feedback || "");
 
   const handleGrade = async () => {
     if (score === "") return setMessage("Vui lòng nhập điểm trước khi chấm");
     try {
-      await api.put(`/assignments/${assignmentId}/submissions/${sub._id}/grade`, { score });
+      await api.put(`/assignments/${assignmentId}/submissions/${sub._id}/grade`, {
+        score,
+        feedback,
+      });
       setMessage("Đã chấm điểm");
       onGraded();
     } catch (err) {
@@ -28,6 +34,13 @@ function SubmissionRow({ assignmentId, sub, onGraded, setMessage }) {
           <a href={sub.fileUrl} target="_blank" rel="noreferrer">Mở file đính kèm</a>
         </p>
       )}
+      <textarea
+        className="input"
+        rows={2}
+        placeholder="Nhận xét cho sinh viên (không bắt buộc)"
+        value={feedback}
+        onChange={(e) => setFeedback(e.target.value)}
+      />
       <div className="row">
         <input
           className="input score-input"
